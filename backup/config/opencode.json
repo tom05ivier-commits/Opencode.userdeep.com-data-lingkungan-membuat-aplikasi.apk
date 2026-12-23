@@ -1,0 +1,68 @@
+{
+  "mcp": {
+    "servers": {
+      "everything": {
+        "type": "local",
+        "command": [
+          "mcp-server-everything"
+        ],
+        "disabled": false
+      },
+      "filesystem": {
+        "type": "local",
+        "command": [
+          "mcp-server-filesystem",
+          "/root/workspace"
+        ],
+        "disabled": false
+      },
+      "github": {
+        "type": "local",
+        "command": [
+          "mcp-server-github"
+        ],
+        "disabled": false
+      },
+      "memory": {
+        "type": "local",
+        "command": [
+          "mcp-server-memory"
+        ],
+        "disabled": false
+      },
+      "sequential-thinking": {
+        "type": "local",
+        "command": [
+          "mcp-server-sequential-thinking"
+        ],
+        "disabled": false
+      },
+      "playwright": {
+        "type": "local",
+        "command": [
+          "playwright-mcp",
+          "--headless",
+          "--no-sandbox",
+          "--browser",
+          "chromium",
+          "--config",
+          "/usr/share/opencode/playwright-mcp.json"
+        ],
+        "disabled": false
+      }
+    }
+  },
+  "default_agent": "insinyur",
+  "plugins": [
+    "/root/.config/openchamber/plugins/openchamber"
+  ],
+  "warming": {
+    "duration": "180 minutes"
+  },
+  "compaction": {
+    "buffer": "50%",
+    "keep": {
+      "tokens": 100000
+    }
+  }
+}
