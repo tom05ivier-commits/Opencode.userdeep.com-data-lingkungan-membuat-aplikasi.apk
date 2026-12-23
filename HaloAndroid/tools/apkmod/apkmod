@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# apkmod - membaca, mengedit, dan menulis ulang (mod) APK yang sudah jadi.
+#
+# Perkakas: apktool (decode/rebuild resources+smali+manifest), aapt2 (baca metadata),
+# zipalign + apksigner (align & tanda tangan ulang).
+set -euo pipefail
+
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android-sdk}}"
+BUILD_TOOLS="$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)"
+AAPT2="$SDK/aapt2"                       # wrapper aapt2 (mesin ARM64)
+ZIPALIGN="$SDK/zipalign"                 # wrapper zipalign (mesin ARM64)
+APKSIGNER="$BUILD_TOOLS/apksigner"
+KEYSTORE="${KEYSTORE:-$HOME/.android/debug.keystore}"
+KS_ALIAS="${KS_ALIAS:-androiddebugkey}"
+KS_PASS="${KS_PASS:-android}"
+
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+usage() {
+  cat <<'EOF'
+Pemakaian: apkmod <perintah> [argumen]
+
+Perintah:
+  info   <apk>              Baca metadata APK: package, label, sdk, izin, tanda tangan, isi.
+  decode <apk> [dir]        Bongkar APK jadi sumber yang bisa diedit (res/, smali/, AndroidManifest.xml).
+                            Default dir: <nama-apk>-decoded
+  build  <dir> [out.apk]    Rakit ulang dari folder hasil decode. Default: dist/<nama>.apk
+  sign   <apk> [out.apk]    zipalign + tanda tangan (default keystore debug). Default out: <nama>-signed.apk
+  verify <apk>             Verifikasi tanda tangan APK.
+
+Alur mod lengkap:
+  apkmod decode app.apk           # 1. baca
+  #    edit res/values/strings.xml, smali/..., AndroidManifest.xml
+  apkmod build  app-decoded       # 2. tulis ulang
+  apkmod sign   app-decoded/dist/app.apk
+  apkmod verify app-decoded/dist/app-signed.apk
+
+Override keystore (opsional, lewat env):
+  KEYSTORE=/path/keystore.jks KS_ALIAS=alias KS_PASS=password apkmod sign x.apk
+EOF
+}
+
+need_file() { [ -f "$1" ] || die "Berkas tidak ditemukan: $1"; }
+
+cmd_info() {
+  local apk="$1"; need_file "$apk"
+  echo "== Metadata (aapt2) =="
+  "$AAPT2" dump badging "$apk" | grep -E '^(package:|application-label:|minSdkVersion|sdkVersion|targetSdkVersion|uses-permission)' | head -15
+  echo
+  echo "== Tanda tangan =="
+  "$APKSIGNER" verify --print-certs "$apk" 2>&1 | head -6 || true
+  echo
+  echo "== Isi APK =="
+  unzip -l "$apk" | tail -2
+}
+
+cmd_decode() {
+  local apk="$1"; need_file "$apk"
+  local out="${2:-$(basename "${apk%.apk}")-decoded}"
+  apktool d -f "$apk" -o "$out"
+  echo "Hasil decode ada di: $out"
+}
+
+cmd_build() {
+  local dir="$1"
+  [ -d "$dir" ] || die "Folder tidak ditemukan: $dir"
+  # apktool membawa aapt2 x86_64; di mesin ini arahkan ke wrapper qemu bila ada.
+  local args=()
+  [ -x "$AAPT2" ] && args+=(--aapt "$AAPT2")
+  if [ -n "${2:-}" ]; then
+    apktool b "$dir" "${args[@]}" -o "$2"
+    echo "APK hasil build: $2"
+  else
+    local out="$dir/dist/$(basename "$dir").apk"
+    mkdir -p "$dir/dist"
+    apktool b "$dir" "${args[@]}" -o "$out"
+    echo "APK hasil build: $out"
+  fi
+}
+
+cmd_sign() {
+  local apk="$1"; need_file "$apk"
+  [ -f "$KEYSTORE" ] || die "Keystore tidak ditemukan: $KEYSTORE (buat dengan keytool atau jalankan gradle sekali)"
+  local out="${2:-${apk%.apk}-signed.apk}"
+  local aligned="${apk%.apk}.aligned.apk"
+  "$ZIPALIGN" -p -f 4 "$apk" "$aligned"
+  "$APKSIGNER" sign \
+    --ks "$KEYSTORE" --ks-key-alias "$KS_ALIAS" \
+    --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
+    --out "$out" "$aligned"
+  rm -f "$aligned"
+  "$APKSIGNER" verify "$out"
+  echo "APK bertanda tangan: $out"
+}
+
+cmd_verify() {
+  local apk="$1"; need_file "$apk"
+  "$APKSIGNER" verify --verbose --print-certs "$apk"
+}
+
+case "${1:-}" in
+  info)   shift; cmd_info "$@" ;;
+  decode) shift; cmd_decode "$@" ;;
+  build)  shift; cmd_build "$@" ;;
+  sign)   shift; cmd_sign "$@" ;;
+  verify) shift; cmd_verify "$@" ;;
+  *) usage ;;
+esac

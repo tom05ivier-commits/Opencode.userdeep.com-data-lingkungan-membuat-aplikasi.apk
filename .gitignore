@@ -3,3 +3,18 @@
 
 # Ada Library Information
 *.ali
+
+# === Tambahan: jangan pernah commit rahasia ===
+# private/public key yang terlanjur dibuat di folder ini
+ssh-keygen*
+*.pem
+id_rsa*
+id_ed25519*
+
+# === Artefak yang bisa dihasilkan ulang (build & hasil decode) ===
+HaloAndroid/app-debug-decoded/
+HaloAndroid/app/build/
+HaloAndroid/build/
+HaloAndroid/.gradle/
+HaloAndroid/.kotlin/
+HaloAndroid/local.properties
