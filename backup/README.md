@@ -51,3 +51,7 @@ atau `history/transcripts/`.
 - Repo ini bersifat publik: semua isi di atas bisa diunduh siapa saja.
 - Kredensial yang tidak sengaja tercatat di riwayat chat sudah disensor
   menjadi `[REDACTED]` sebelum backup dibuat.
+
+## Pembaruan 2026-12-24: APK terperbaiki
+
+`artifacts/pocket-mod-signed-fixed.apk` memperbaiki error "Perangkat anda tidak kompatibel" pada `pocket-mod-signed.apk` (`isSplitRequired=false`, `minSdkVersion=24`, tanda tangan v1+v2+v3). Panduan lengkap: [`artifacts/PANDUAN-pocket-mod-signed-fixed.md`](artifacts/PANDUAN-pocket-mod-signed-fixed.md).
